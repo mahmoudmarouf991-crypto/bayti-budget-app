@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, master]
-    paths: ['lib/**']
+    paths: ['lib/**', 'pubspec.yaml', '.github/workflows/build-apk.yml']
 
 permissions:
   contents: write
@@ -30,6 +30,8 @@ jobs:
 
       - name: Set app name
         run: sed -i 's/android:label="[^"]*"/android:label="ميزانية البيت"/' android/app/src/main/AndroidManifest.xml
+
+      - run: flutter pub get
 
       - name: Generate adaptive launcher icon
         run: |
