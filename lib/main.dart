@@ -196,35 +196,88 @@ class _HomePageState extends State<HomePage> {
     };
     final ok = await showDialog<bool>(
       context: context,
-      builder: (_) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          title: const Text('الدخل والحدود الشهرية'),
-          content: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              TextField(
-                controller: incCtl,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'الدخل الشهري (ج.م)'),
+      builder: (_) {
+        var validationError = '';
+        return StatefulBuilder(
+          builder: (dialogContext, setDialogState) => Directionality(
+            textDirection: TextDirection.rtl,
+            child: AlertDialog(
+              title: const Text('الدخل والحدود الشهرية'),
+              content: SingleChildScrollView(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  TextField(
+                    controller: incCtl,
+                    keyboardType: TextInputType.number,
+                    onChanged: (_) => setDialogState(() => validationError = ''),
+                    decoration: const InputDecoration(
+                      labelText: 'الدخل الشهري (ج.م)',
+                      floatingLabelBehavior: FloatingLabelBehavior.always,
+                    ),
+                  ),
+                  for (final c in cats)
+                    TextField(
+                      controller: ctls[c.id],
+                      keyboardType: TextInputType.number,
+                      onChanged: (_) => setDialogState(() => validationError = ''),
+                      decoration: InputDecoration(labelText: 'حد ${c.name} (ج.م)'),
+                    ),
+                  const SizedBox(height: 12),
+                  Builder(builder: (_) {
+                    final totalLimits = ctls.values.fold<double>(
+                      0,
+                      (sum, ctl) => sum + (double.tryParse(ctl.text.trim()) ?? 0),
+                    );
+                    final monthlyIncome = double.tryParse(incCtl.text.trim()) ?? 0;
+                    return Align(
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        'مجموع الحدود: ${money(totalLimits)} من ${money(monthlyIncome)}',
+                        style: TextStyle(
+                          color: totalLimits > monthlyIncome
+                              ? Theme.of(dialogContext).colorScheme.error
+                              : null,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    );
+                  }),
+                  if (validationError.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        validationError,
+                        style: TextStyle(color: Theme.of(dialogContext).colorScheme.error),
+                      ),
+                    ),
+                  ],
+                ]),
               ),
-              for (final c in cats)
-                TextField(
-                  controller: ctls[c.id],
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(labelText: 'حد ${c.name} (ج.م)'),
-                ),
-            ]),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(dialogContext, false),
+                    child: const Text('إلغاء')),
+                FilledButton(
+                    onPressed: () {
+                      final totalLimits = ctls.values.fold<double>(
+                        0,
+                        (sum, ctl) => sum + (double.tryParse(ctl.text.trim()) ?? 0),
+                      );
+                      final monthlyIncome = double.tryParse(incCtl.text.trim()) ?? 0;
+                      if (totalLimits > monthlyIncome) {
+                        setDialogState(() {
+                          validationError = 'مجموع الحدود أكبر من الدخل الشهري';
+                        });
+                        return;
+                      }
+                      Navigator.pop(dialogContext, true);
+                    },
+                    child: const Text('حفظ')),
+              ],
+            ),
           ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('إلغاء')),
-            FilledButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text('حفظ')),
-          ],
-        ),
-      ),
+        );
+      },
     );
     if (ok == true) {
       setState(() {
