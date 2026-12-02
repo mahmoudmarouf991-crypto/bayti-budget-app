@@ -31,10 +31,42 @@ jobs:
       - name: Set app name
         run: sed -i 's/android:label="[^"]*"/android:label="ميزانية البيت"/' android/app/src/main/AndroidManifest.xml
 
-      - run: flutter pub get
-
-      - name: Generate launcher icons
-        run: dart run flutter_launcher_icons
+      - name: Generate adaptive launcher icon
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y librsvg2-bin imagemagick
+          RES=android/app/src/main/res
+          mkdir -p "$RES/drawable-nodpi" "$RES/mipmap-anydpi-v26" "$RES/mipmap-mdpi" "$RES/mipmap-hdpi" "$RES/mipmap-xhdpi" "$RES/mipmap-xxhdpi" "$RES/mipmap-xxxhdpi" "$RES/values"
+          cat > /tmp/bayti_launcher.svg <<'SVG'
+          <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+            <g fill="none" stroke="#EFC05B" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M130 215 256 115 382 215" stroke-width="17"/>
+              <path d="M159 204v146h194V204" stroke-width="14"/>
+              <path d="M142 357h228" stroke-width="12"/>
+              <rect x="195" y="220" width="122" height="107" rx="14" stroke-width="10"/>
+            </g>
+            <g fill="#FFE097">
+              <rect x="215" y="285" width="19" height="24" rx="4"/>
+              <rect x="246" y="263" width="19" height="46" rx="4"/>
+              <rect x="278" y="241" width="19" height="68" rx="4"/>
+            </g>
+            <circle cx="303.5" cy="236.5" r="8.5" fill="#EFC05B"/>
+          </svg>
+          SVG
+          rsvg-convert -w 432 -h 432 /tmp/bayti_launcher.svg -o "$RES/drawable-nodpi/ic_launcher_foreground.png"
+          cat > "$RES/mipmap-anydpi-v26/ic_launcher.xml" <<'EOF'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+            <background android:drawable="@color/bayti_launcher_background" />
+            <foreground android:drawable="@drawable/ic_launcher_foreground" />
+          </adaptive-icon>
+          EOF
+          cat > "$RES/values/bayti_launcher.xml" <<'EOF'
+          <resources><color name="bayti_launcher_background">#0F1B35</color></resources>
+          EOF
+          for spec in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
+            density=${spec%%:*}; size=${spec##*:}; dir="$RES/mipmap-$density"
+            convert -size "${size}x${size}" xc:'#0F1B35'               \( "$RES/drawable-nodpi/ic_launcher_foreground.png" -resize "${size}x${size}" \)               -gravity center -composite "$dir/ic_launcher.png"
+          done
 
       - name: Build release APK
         run: flutter build apk --release
